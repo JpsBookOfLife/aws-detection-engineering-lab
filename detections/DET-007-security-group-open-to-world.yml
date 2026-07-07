@@ -1,0 +1,48 @@
+id: DET-007
+name: Security group opened to the internet
+severity: medium
+enabled: true
+author: Jan Paul Sanchez Sierra
+created: "2026-07-07"
+description: >
+  Detects an ingress rule change that authorizes traffic from 0.0.0.0/0 (or ::/0), exposing a
+  workload directly to the internet. Attackers loosen firewalls to reach services for lateral
+  movement or to expose a management port (SSH/RDP) they can log into.
+
+mitre:
+  tactic: Defense Evasion
+  technique_id: T1562.007
+  technique_name: "Impair Defenses: Disable or Modify Cloud Firewall"
+
+log_source:
+  service: cloudtrail
+  event_selector: "ec2.amazonaws.com AuthorizeSecurityGroupIngress with cidr 0.0.0.0/0"
+
+detection:
+  platform: cloudwatch_metric_filter
+  metric_filter_pattern: '{ ($.eventSource = "ec2.amazonaws.com") && ($.eventName = "AuthorizeSecurityGroupIngress") && ($.requestParameters.ipPermissions.items[*].ipRanges.items[*].cidrIp = "0.0.0.0/0") }'
+  threshold: 1
+  comparison: GreaterThanOrEqualToThreshold
+  period_seconds: 300
+  evaluation_periods: 1
+
+response:
+  playbook: playbooks/credential-abuse.md
+  summary: >
+    Identify the security group, the port(s) opened, and what the group is attached to. If a
+    sensitive port (22, 3389, 3306, etc.) was opened to the world, revoke the rule, identify
+    the principal, and check for inbound connections during the exposure window (VPC flow logs).
+
+false_positives:
+  - Intentional public-facing load balancer or web tier on ports 80/443.
+  - Automation provisioning public ingress via IaC (exclude the deploy role ARN).
+
+tuning: >
+  Reduce noise by cloning this rule to page only when the opened port is a management port
+  (22/3389) rather than 80/443. The metric filter matches the CIDR; port-level filtering is
+  applied in the enrichment step of deploy_detections.py.
+
+simulation: sg-open-world
+
+references:
+  - https://attack.mitre.org/techniques/T1562/007/

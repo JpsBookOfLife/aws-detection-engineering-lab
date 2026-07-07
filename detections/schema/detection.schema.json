@@ -1,0 +1,138 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/janpaulss/aws-detection-engineering-lab/detections/schema/detection.schema.json",
+  "title": "Detection-as-code rule",
+  "description": "Schema every detection YAML in detections/ must satisfy. Enforced by tests/test_detections.py and CI.",
+  "type": "object",
+  "required": ["id", "name", "severity", "enabled", "description", "mitre", "log_source", "detection", "response"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^DET-[0-9]{3}$",
+      "description": "Stable detection identifier, e.g. DET-001."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 5
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["informational", "low", "medium", "high", "critical"]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "author": {
+      "type": "string"
+    },
+    "created": {
+      "type": "string",
+      "format": "date"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 20
+    },
+    "mitre": {
+      "type": "object",
+      "required": ["tactic", "technique_id", "technique_name"],
+      "additionalProperties": false,
+      "properties": {
+        "tactic": {
+          "type": "string",
+          "enum": [
+            "Initial Access", "Execution", "Persistence", "Privilege Escalation",
+            "Defense Evasion", "Credential Access", "Discovery", "Lateral Movement",
+            "Collection", "Exfiltration", "Impact", "Command and Control"
+          ]
+        },
+        "technique_id": {
+          "type": "string",
+          "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"
+        },
+        "technique_name": {
+          "type": "string"
+        }
+      }
+    },
+    "log_source": {
+      "type": "object",
+      "required": ["service", "event_selector"],
+      "additionalProperties": false,
+      "properties": {
+        "service": {
+          "type": "string",
+          "description": "e.g. cloudtrail"
+        },
+        "event_selector": {
+          "type": "string",
+          "description": "Human-readable summary of the events this rule keys on."
+        }
+      }
+    },
+    "detection": {
+      "type": "object",
+      "required": ["platform", "metric_filter_pattern", "threshold", "period_seconds", "evaluation_periods"],
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "type": "string",
+          "enum": ["cloudwatch_metric_filter"]
+        },
+        "metric_filter_pattern": {
+          "type": "string",
+          "description": "CloudWatch Logs metric-filter pattern (JSON filter syntax) applied to the CloudTrail log group."
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0
+        },
+        "comparison": {
+          "type": "string",
+          "enum": ["GreaterThanOrEqualToThreshold", "GreaterThanThreshold"],
+          "default": "GreaterThanOrEqualToThreshold"
+        },
+        "period_seconds": {
+          "type": "integer",
+          "minimum": 60
+        },
+        "evaluation_periods": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "required": ["playbook", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "playbook": {
+          "type": "string",
+          "description": "Relative path to the IR playbook an analyst follows when this fires."
+        },
+        "summary": {
+          "type": "string"
+        }
+      }
+    },
+    "false_positives": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1,
+      "description": "Known benign causes. A detection without at least one is usually under-tuned."
+    },
+    "tuning": {
+      "type": "string"
+    },
+    "simulation": {
+      "type": "string",
+      "description": "The tooling/simulate.py --scenario name that exercises this detection."
+    },
+    "references": {
+      "type": "array",
+      "items": { "type": "string", "format": "uri" }
+    }
+  }
+}

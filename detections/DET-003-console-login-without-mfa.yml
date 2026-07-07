@@ -1,0 +1,47 @@
+id: DET-003
+name: Console login without MFA
+severity: high
+enabled: true
+author: Jan Paul Sanchez Sierra
+created: "2026-07-07"
+description: >
+  Detects a successful AWS Management Console sign-in by an IAM user where multi-factor
+  authentication was not used. A single-factor console session is a durable foothold for an
+  attacker holding stolen credentials and violates baseline identity policy.
+
+mitre:
+  tactic: Initial Access
+  technique_id: T1078.004
+  technique_name: "Valid Accounts: Cloud Accounts"
+
+log_source:
+  service: cloudtrail
+  event_selector: "signin.amazonaws.com ConsoleLogin, success, additionalEventData.MFAUsed = No"
+
+detection:
+  platform: cloudwatch_metric_filter
+  metric_filter_pattern: '{ ($.eventName = "ConsoleLogin") && ($.additionalEventData.MFAUsed = "No") && ($.responseElements.ConsoleLogin = "Success") && ($.userIdentity.type != "AssumedRole") }'
+  threshold: 1
+  comparison: GreaterThanOrEqualToThreshold
+  period_seconds: 300
+  evaluation_periods: 1
+
+response:
+  playbook: playbooks/credential-abuse.md
+  summary: >
+    Confirm the user and source IP with the account owner. If unexpected, disable the login
+    profile and access keys, force credential rotation, and require MFA enrollment.
+
+false_positives:
+  - Root login (covered separately by DET-001) — excluded here to avoid duplicate paging.
+  - SSO / federated sessions where MFA is enforced at the IdP (userIdentity.type AssumedRole is excluded).
+
+tuning: >
+  Federated access via IAM Identity Center appears as AssumedRole and is excluded, because
+  MFA is enforced upstream at the identity provider. This rule targets long-lived IAM users,
+  which should be rare and MFA-protected.
+
+simulation: console-login-no-mfa
+
+references:
+  - https://attack.mitre.org/techniques/T1078/004/

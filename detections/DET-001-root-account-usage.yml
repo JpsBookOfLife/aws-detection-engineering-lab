@@ -1,0 +1,50 @@
+id: DET-001
+name: Root account usage
+severity: critical
+enabled: true
+author: Jan Paul Sanchez Sierra
+created: "2026-07-07"
+description: >
+  Alerts on any activity performed by the AWS account root user. The root account has
+  unrestricted privileges, cannot be constrained by IAM policy, and must never be used for
+  routine operations. Any root activity outside of a documented break-glass procedure is
+  treated as a critical incident.
+
+mitre:
+  tactic: Privilege Escalation
+  technique_id: T1078.004
+  technique_name: "Valid Accounts: Cloud Accounts"
+
+log_source:
+  service: cloudtrail
+  event_selector: "Any event where userIdentity.type == Root"
+
+detection:
+  platform: cloudwatch_metric_filter
+  metric_filter_pattern: '{ $.userIdentity.type = "Root" && $.userIdentity.invokedBy NOT EXISTS && $.eventType != "AwsServiceEvent" }'
+  threshold: 1
+  comparison: GreaterThanOrEqualToThreshold
+  period_seconds: 300
+  evaluation_periods: 1
+
+response:
+  playbook: playbooks/root-account-compromise.md
+  summary: >
+    Confirm whether the activity matches an authorized break-glass window. If not, rotate the
+    root password, revoke active sessions, enforce/confirm root MFA, and begin the root
+    compromise playbook.
+
+false_positives:
+  - Authorized break-glass use during an approved change window.
+  - Initial account setup tasks (billing, support plan) that can only be done as root.
+
+tuning: >
+  The `invokedBy NOT EXISTS` clause excludes AWS service-initiated actions that legitimately
+  show a Root identity. If a scheduled break-glass exercise runs, suppress by correlating the
+  sourceIPAddress against the known bastion range rather than disabling the rule.
+
+simulation: root-usage
+
+references:
+  - https://attack.mitre.org/techniques/T1078/004/
+  - https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html

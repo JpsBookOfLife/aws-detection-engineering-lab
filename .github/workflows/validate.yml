@@ -1,0 +1,69 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  detections-and-tooling:
+    name: Validate detections + tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r tooling/requirements.txt
+
+      - name: Validate detections (schema + dry-run plan)
+        run: python tooling/deploy_detections.py --detections-dir detections/ --dry-run
+
+      - name: Run test suite
+        run: pytest -q
+
+  scripts:
+    name: Lint shell + PowerShell
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck (Bash)
+        uses: ludeeus/action-shellcheck@master
+        with:
+          scandir: forensics
+          additional_files: ""
+
+      - name: Bash syntax check
+        run: bash -n forensics/linux_triage.sh
+
+      - name: PSScriptAnalyzer (PowerShell)
+        shell: pwsh
+        run: |
+          Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+          $results = Invoke-ScriptAnalyzer -Path forensics/Invoke-TriageCollection.ps1 -Severity Error
+          if ($results) { $results | Format-Table -AutoSize; exit 1 }
+          Write-Host "PSScriptAnalyzer: no errors."
+
+  terraform:
+    name: Terraform fmt + validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.7.5"
+
+      - name: Terraform format check
+        run: terraform -chdir=terraform fmt -check -recursive
+
+      - name: Terraform init (no backend)
+        run: terraform -chdir=terraform init -backend=false
+
+      - name: Terraform validate
+        run: terraform -chdir=terraform validate

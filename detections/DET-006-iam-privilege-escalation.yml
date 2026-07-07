@@ -1,0 +1,50 @@
+id: DET-006
+name: IAM privilege escalation via policy attachment
+severity: high
+enabled: true
+author: Jan Paul Sanchez Sierra
+created: "2026-07-07"
+description: >
+  Detects an IAM principal attaching a managed policy, putting an inline policy, or updating
+  an assume-role trust policy — the classic ways an attacker widens a foothold into broad or
+  administrative access. Especially high-signal when the attached policy is AdministratorAccess.
+
+mitre:
+  tactic: Privilege Escalation
+  technique_id: T1098
+  technique_name: "Account Manipulation"
+
+log_source:
+  service: cloudtrail
+  event_selector: "iam.amazonaws.com AttachUserPolicy / AttachRolePolicy / PutUserPolicy / PutRolePolicy / CreatePolicyVersion / UpdateAssumeRolePolicy"
+
+detection:
+  platform: cloudwatch_metric_filter
+  metric_filter_pattern: '{ ($.eventSource = "iam.amazonaws.com") && (($.eventName = "AttachUserPolicy") || ($.eventName = "AttachRolePolicy") || ($.eventName = "PutUserPolicy") || ($.eventName = "PutRolePolicy") || ($.eventName = "CreatePolicyVersion") || ($.eventName = "UpdateAssumeRolePolicy")) }'
+  threshold: 1
+  comparison: GreaterThanOrEqualToThreshold
+  period_seconds: 300
+  evaluation_periods: 1
+
+response:
+  playbook: playbooks/credential-abuse.md
+  summary: >
+    Identify the principal and the policy/permissions granted. If the grant is unexpected or
+    administrative, detach it, disable the acting principal, and review what actions the
+    newly-granted permissions were used for.
+
+false_positives:
+  - Legitimate IAM administration and onboarding performed by the identity team.
+  - IaC-managed IAM changes via the Terraform deploy role (exclude by ARN).
+
+tuning: >
+  Volume can be high in accounts that manage IAM by hand. Prioritize by enriching the alert
+  with the attached policy ARN and paging only when it grants a sensitive action (iam:*, *:*,
+  or AdministratorAccess). The deploy_detections.py enrichment hook adds the policy ARN to the
+  alert context.
+
+simulation: iam-privesc
+
+references:
+  - https://attack.mitre.org/techniques/T1098/
+  - https://bishopfox.com/blog/privilege-escalation-in-aws

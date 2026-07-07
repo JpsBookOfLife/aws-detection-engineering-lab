@@ -1,0 +1,69 @@
+Validated 8 detections OK.
+{
+  "name": "AWS Detection Engineering Lab coverage",
+  "versions": {
+    "layer": "4.5",
+    "attack": "15",
+    "navigator": "4.9.1"
+  },
+  "domain": "enterprise-attack",
+  "description": "Auto-generated from detections/*.yml",
+  "techniques": [
+    {
+      "techniqueID": "T1078",
+      "score": 100,
+      "comment": "DET-001: Root account usage",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1562",
+      "score": 100,
+      "comment": "DET-002: CloudTrail logging disabled or deleted",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1078",
+      "score": 80,
+      "comment": "DET-003: Console login without MFA",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1110",
+      "score": 80,
+      "comment": "DET-004: Console login brute force",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1530",
+      "score": 80,
+      "comment": "DET-005: S3 bucket exposed to public",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1098",
+      "score": 80,
+      "comment": "DET-006: IAM privilege escalation via policy attachment",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1562",
+      "score": 60,
+      "comment": "DET-007: Security group opened to the internet",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1535",
+      "score": 60,
+      "comment": "DET-008: Access-key activity in an unused region",
+      "enabled": true
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#ffe6e6",
+      "#ff3333"
+    ],
+    "minValue": 0,
+    "maxValue": 100
+  }
+}

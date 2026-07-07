@@ -1,0 +1,48 @@
+id: DET-002
+name: CloudTrail logging disabled or deleted
+severity: critical
+enabled: true
+author: Jan Paul Sanchez Sierra
+created: "2026-07-07"
+description: >
+  Detects attempts to stop, delete, or reconfigure CloudTrail, or to remove its event
+  selectors. Disabling audit logging is a common early move by an attacker who wants to
+  operate without leaving a trail. Because the log archive is protected by S3 Object Lock,
+  these calls should fail — but the attempt itself is high-signal and must alert.
+
+mitre:
+  tactic: Defense Evasion
+  technique_id: T1562.008
+  technique_name: "Impair Defenses: Disable or Modify Cloud Logs"
+
+log_source:
+  service: cloudtrail
+  event_selector: "cloudtrail.amazonaws.com StopLogging / DeleteTrail / UpdateTrail / PutEventSelectors"
+
+detection:
+  platform: cloudwatch_metric_filter
+  metric_filter_pattern: '{ ($.eventSource = "cloudtrail.amazonaws.com") && (($.eventName = "StopLogging") || ($.eventName = "DeleteTrail") || ($.eventName = "UpdateTrail") || ($.eventName = "PutEventSelectors")) }'
+  threshold: 1
+  comparison: GreaterThanOrEqualToThreshold
+  period_seconds: 300
+  evaluation_periods: 1
+
+response:
+  playbook: playbooks/credential-abuse.md
+  summary: >
+    Treat as active intrusion until proven otherwise. Identify the calling principal,
+    disable its credentials, verify the trail is still logging, and confirm the S3 archive
+    is intact (Object Lock should have prevented deletion).
+
+false_positives:
+  - Planned trail reconfiguration by the cloud platform team via IaC (correlate with a change ticket).
+  - Terraform apply that legitimately updates the trail (exclude the CI/CD deploy role ARN).
+
+tuning: >
+  Exclude the known infrastructure automation role (the Terraform deploy role) by ARN so
+  routine IaC changes do not page the on-call analyst, while human-initiated changes still do.
+
+simulation: cloudtrail-tamper
+
+references:
+  - https://attack.mitre.org/techniques/T1562/008/

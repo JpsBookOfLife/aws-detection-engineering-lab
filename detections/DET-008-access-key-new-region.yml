@@ -1,0 +1,50 @@
+id: DET-008
+name: Access-key activity in an unused region
+severity: medium
+enabled: true
+author: Jan Paul Sanchez Sierra
+created: "2026-07-07"
+description: >
+  Detects API activity in an AWS region the organization does not normally operate in.
+  Attackers frequently pivot to unused regions to spin up resources (e.g. crypto-mining) or
+  to operate where defenders are not looking, since region-specific activity is easy to miss.
+
+mitre:
+  tactic: Defense Evasion
+  technique_id: T1535
+  technique_name: "Unused/Unsupported Cloud Regions"
+
+log_source:
+  service: cloudtrail
+  event_selector: "Any event whose awsRegion is outside the approved region allow-list"
+
+detection:
+  platform: cloudwatch_metric_filter
+  # NOTE: the allow-listed regions are injected at deploy time by deploy_detections.py from
+  # the `approved_regions` config so the pattern stays a single source of truth. The pattern
+  # below is the rendered example for an org that only uses us-east-1 and us-west-2.
+  metric_filter_pattern: '{ ($.awsRegion != "us-east-1") && ($.awsRegion != "us-west-2") && ($.eventType = "AwsApiCall") && ($.readOnly IS FALSE) }'
+  threshold: 1
+  comparison: GreaterThanOrEqualToThreshold
+  period_seconds: 300
+  evaluation_periods: 1
+
+response:
+  playbook: playbooks/credential-abuse.md
+  summary: >
+    Identify the principal, the region, and what was created/modified. If unexpected, disable
+    the principal's credentials, delete any resources it stood up in the unused region, and
+    review its full recent activity across all regions.
+
+false_positives:
+  - Legitimate expansion into a new region (update the approved-region allow-list first).
+  - Global services that report a home region; excluded by keying on mutating (non-readOnly) calls.
+
+tuning: >
+  Keep the `approved_regions` config current — this rule is only as good as that allow-list.
+  Filtering to non-readOnly calls suppresses the constant background of global-service reads.
+
+simulation: unused-region
+
+references:
+  - https://attack.mitre.org/techniques/T1535/

@@ -1,0 +1,48 @@
+id: DET-004
+name: Console login brute force
+severity: high
+enabled: true
+author: Jan Paul Sanchez Sierra
+created: "2026-07-07"
+description: >
+  Detects repeated failed AWS Management Console sign-in attempts, indicating password
+  spraying, credential stuffing, or brute forcing against IAM user credentials. Threshold is
+  set to catch automated attempts while tolerating normal user typos.
+
+mitre:
+  tactic: Credential Access
+  technique_id: T1110
+  technique_name: "Brute Force"
+
+log_source:
+  service: cloudtrail
+  event_selector: "signin.amazonaws.com ConsoleLogin, errorMessage = Failed authentication"
+
+detection:
+  platform: cloudwatch_metric_filter
+  metric_filter_pattern: '{ ($.eventName = "ConsoleLogin") && ($.errorMessage = "Failed authentication") }'
+  threshold: 5
+  comparison: GreaterThanOrEqualToThreshold
+  period_seconds: 300
+  evaluation_periods: 1
+
+response:
+  playbook: playbooks/credential-abuse.md
+  summary: >
+    Identify the targeted user(s) and source IP(s). If a target account exists, protectively
+    disable its console access and rotate credentials; block the source IP at the WAF/edge if
+    applicable; confirm no successful login followed the failures.
+
+false_positives:
+  - A legitimate user repeatedly mistyping their password before a successful login.
+  - A misconfigured automation attempting console login (should use API keys instead).
+
+tuning: >
+  5 failures in 5 minutes balances sensitivity against user typos. For high-value accounts,
+  clone this rule with threshold 3. Pair with DET-003 to catch a brute force that eventually
+  succeeds without MFA.
+
+simulation: console-brute-force
+
+references:
+  - https://attack.mitre.org/techniques/T1110/

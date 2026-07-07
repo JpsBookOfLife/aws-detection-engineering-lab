@@ -1,0 +1,50 @@
+id: DET-005
+name: S3 bucket exposed to public
+severity: high
+enabled: true
+author: Jan Paul Sanchez Sierra
+created: "2026-07-07"
+description: >
+  Detects configuration changes that expose an S3 bucket publicly — a bucket policy or ACL
+  granting access to AllUsers, or the removal of the account/bucket public-access block.
+  Public S3 buckets are a leading cause of large-scale cloud data breaches, and flipping a
+  bucket public is a common exfiltration setup step.
+
+mitre:
+  tactic: Exfiltration
+  technique_id: T1530
+  technique_name: "Data from Cloud Storage Object"
+
+log_source:
+  service: cloudtrail
+  event_selector: "s3.amazonaws.com PutBucketPolicy / PutBucketAcl / DeletePublicAccessBlock / PutBucketPublicAccessBlock"
+
+detection:
+  platform: cloudwatch_metric_filter
+  metric_filter_pattern: '{ ($.eventSource = "s3.amazonaws.com") && (($.eventName = "PutBucketPolicy") || ($.eventName = "PutBucketAcl") || ($.eventName = "DeleteBucketPublicAccessBlock") || ($.eventName = "DeleteAccountPublicAccessBlock")) }'
+  threshold: 1
+  comparison: GreaterThanOrEqualToThreshold
+  period_seconds: 300
+  evaluation_periods: 1
+
+response:
+  playbook: playbooks/s3-public-exposure.md
+  summary: >
+    Determine which bucket changed and whether the new policy/ACL grants public access.
+    If public, re-enable the public-access block, revert the policy, identify the principal,
+    and assess whether any objects were accessed while exposed (S3 access logs / Athena).
+
+false_positives:
+  - Intentional creation of a public static-website or public-data bucket (should be allow-listed).
+  - Automation that manages bucket policies via IaC (exclude the deploy role ARN).
+
+tuning: >
+  This rule fires on the configuration change, not on the public state itself, so it will
+  fire even for a policy that turns out to be non-public. The playbook's first step is to
+  evaluate the resulting effective permissions. Maintain an allow-list of intentionally
+  public buckets to suppress known-good.
+
+simulation: s3-public
+
+references:
+  - https://attack.mitre.org/techniques/T1530/
